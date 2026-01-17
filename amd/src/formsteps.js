@@ -20,6 +20,7 @@ const SELECTORS = {
 var dynamicForms = {};
 var currentstep = 1;
 var previousstep = 0;
+var formObservers = {};
 
 export const init = (uniqueid, recordid, initialstep, formclass, data) => {
 
@@ -156,7 +157,7 @@ function initializeForm(container, formclass, data = []) {
                     target.name.startsWith('deleteelement')
                 )
             ) {
-               loadAutocompleteElements();
+               enhanceAutocompleteElements();
             }
         });
     }
@@ -186,60 +187,117 @@ function initializeForm(container, formclass, data = []) {
             }
         });
 
-        loadAutocompleteElements();
+        setupFormMutationObserver(container);
     }
 }
 
 /**
- * Make sure all autocomplete elements are loaded.
+ * Enhance all autocomplete elements on the form.
  *
  * @return void
  *
  */
-function loadAutocompleteElements() {
-// Wait for DOM to update after Moodle repeats the form elements
-    window.requestAnimationFrame(() => {
-        // eslint-disable-next-line no-console
-        console.log('make sure all autocomplete elements are here');
-        setTimeout(() => {
-            // eslint-disable-next-line no-console
-            console.log('load them now');
-            require(['core/form-autocomplete'], (AutoComplete) => {
-                document.querySelectorAll('div[data-fieldtype="autocomplete"]').forEach((select) => {
-                    const alreadyEnhanced = select.querySelector('.form-autocomplete-downarrow');
+function enhanceAutocompleteElements() {
+    // eslint-disable-next-line no-console
+    console.log('mutation observed - enhancing autocompletes');
+    require(['core/form-autocomplete'], (AutoComplete) => {
+        document.querySelectorAll('div[data-fieldtype="autocomplete"]').forEach((select) => {
+            const alreadyEnhanced = select.querySelector('.form-autocomplete-downarrow');
 
-                    if (!alreadyEnhanced && AutoComplete.enhance) {
-                        AutoComplete.enhance(select.querySelector('select'));
-                    }
-                });
-            });
-            const packageSelect = document.querySelector('#id_message_package');
-            if (packageSelect) {
-                packageSelect.addEventListener('change', (e) => {
-                const selectedPackageId = e.target.value;
-                e.stopImmediatePropagation();
+            if (!alreadyEnhanced && AutoComplete.enhance) {
+                AutoComplete.enhance(select.querySelector('select'));
+            }
+        });
+    });
+}
 
-                // Deselect all selected messageids.
-                const messageSelect = document.querySelector('#id_messageids');
-                if (messageSelect) {
-                    Array.from(messageSelect.options).forEach(option => {
-                        option.selected = false;
-                    });
-                }
+/**
+ * Setup a mutation observer on the form to watch for DOM changes and enhance autocomplete elements.
+ *
+ * @param {HTMLElement} container
+ * @return void
+ *
+ */
+function setupFormMutationObserver(container) {
+    const formcontainer = container.closest(SELECTORS.MULTISTEPFORMCONTAINER);
+    if (!formcontainer) {
+        return;
+    }
 
-                if (dynamicForms[currentstep]) {
-                    dynamicForms[currentstep].submitFormAjax({
-                        packageid: selectedPackageId
-                    }).then(() => {
-                        // The form will be reloaded by SERVER_VALIDATION_ERROR below.
-                        return;
-                    }).catch(err => {
-                        // eslint-disable-next-line no-console
-                        console.error(err);
-                    });
-                }
+    const uniqueid = formcontainer.getAttribute('data-uniqueid');
+    if (!uniqueid) {
+        return;
+    }
+
+    // Stop any existing observer for this form
+    if (formObservers[uniqueid]) {
+        formObservers[uniqueid].disconnect();
+    }
+
+    const observerConfig = {
+        childList: true,
+        subtree: true,
+        attributes: false,
+        characterData: false,
+    };
+
+    const observer = new MutationObserver((mutations) => {
+        // Check if any mutation added new nodes
+        let shouldEnhance = false;
+
+        for (let mutation of mutations) {
+            if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                shouldEnhance = true;
+                break;
+            }
+        }
+
+        if (shouldEnhance) {
+            enhanceAutocompleteElements();
+        }
+    });
+
+    observer.observe(formcontainer, observerConfig);
+    formObservers[uniqueid] = observer;
+
+    // Initial enhancement
+    enhanceAutocompleteElements();
+    setupPackageSelectListener();
+}
+
+/**
+ * Setup change listener for package select element.
+ *
+ * @return void
+ *
+ */
+function setupPackageSelectListener() {
+    const packageSelect = document.querySelector('#id_message_package');
+    if (packageSelect && !packageSelect.dataset.listenerAttached) {
+        packageSelect.dataset.listenerAttached = 'true';
+        packageSelect.addEventListener('change', (e) => {
+            const selectedPackageId = e.target.value;
+            e.stopImmediatePropagation();
+
+            // Deselect all selected messageids.
+            const messageSelect = document.querySelector('#id_messageids');
+            if (messageSelect) {
+                Array.from(messageSelect.options).forEach(option => {
+                    option.selected = false;
                 });
             }
-        }, 400);
-    });
+
+            if (dynamicForms[currentstep]) {
+                dynamicForms[currentstep].submitFormAjax({
+                    packageid: selectedPackageId
+                }).then(() => {
+                    // The form will be reloaded by SERVER_VALIDATION_ERROR below.
+                    return;
+                }).catch(err => {
+                    // eslint-disable-next-line no-console
+                    console.error(err);
+                });
+            }
+        });
+    }
 }
