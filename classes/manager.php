@@ -431,6 +431,19 @@ class manager {
     }
 
     /**
+     * Mark whether the record data has already been loaded into the cache.
+     * @param bool $dataloaded
+     * @return void
+     *
+     */
+    protected function set_dataloaded(bool $dataloaded): void {
+        $cachestore = new cachestore();
+        $cachedata = $cachestore->get_multiform($this->uniqueid, $this->recordid);
+        $cachedata['dataloaded'] = $dataloaded;
+        $cachestore->set_multiform($this->uniqueid, $this->recordid, $cachedata);
+    }
+
+    /**
      * Persist the data to the database.
      * This method needs to be overriden in the child class to save the data the way it's needed.
      *
@@ -526,12 +539,16 @@ class manager {
         } else {
             // If we are on the first step and the data is not yet loaded, we call the load_data method.
             // We want the instantiated class here.
+            // Once loaded, the cache holds the data, so going back to step 1 must not overwrite unsaved changes.
+            $cachestore = new cachestore();
             if (
                 $step == 1
                 && !empty($this->steps[$step]['recordid'])
+                && empty($cachestore->get_multiform($this->uniqueid, $this->recordid)['dataloaded'])
             ) {
                 // At this point, we have the instantiated class, we can now load the data.
                 $this->load_data();
+                $this->set_dataloaded(true);
             }
 
             $formdata = $this->steps[$step] ?? [];
@@ -561,6 +578,9 @@ class manager {
             $formdata['recordid'] = $this->recordid;
 
             $formdata['formdata'] = json_encode($formdata);
+            // JS string literal of the json, safe to print into the inline init call.
+            // The quote helper can't be used, as it leaves delimiter markers in the output for "}}".
+            $formdata['formdataquoted'] = json_encode($formdata['formdata']);
 
             // Formclass here musst be without the double backslash.
             $formclass = str_replace('\\\\', '\\', $formclass);
@@ -589,6 +609,8 @@ class manager {
     public function render($step = 1) {
         global $OUTPUT;
 
+        // A full page load starts a new editing session, so the record is loaded freshly from the database.
+        $this->set_dataloaded(false);
         $data = $this->get_step($step);
 
         echo $OUTPUT->render_from_template(

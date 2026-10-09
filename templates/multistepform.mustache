@@ -129,6 +129,6 @@
 </div>
 {{#js}}
     require(['local_multistepform/formsteps'], function(fn) {
-        fn.init('{{uniqueid}}', {{recordid}}, {{step}}, '{{{formclass}}}', '{{{formdata}}}');
+        fn.init('{{uniqueid}}', {{recordid}}, {{step}}, '{{{formclass}}}', {{#formdataquoted}}{{{formdataquoted}}}{{/formdataquoted}}{{^formdataquoted}}''{{/formdataquoted}});
     });
 {{/js}}
