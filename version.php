@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_multistepform';
-$plugin->supported = [401, 405];
+$plugin->supported = [405, 503];
 $plugin->release = '1.1.0';
 $plugin->version = 2026011700;
 $plugin->requires = 2022112800;
