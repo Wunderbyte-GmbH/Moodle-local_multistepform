@@ -78,5 +78,7 @@
 }
 
 [id^="fitem_id_deleteelement"] .col-form-label.d-flex {
+    /* Bootstrap's .d-flex uses !important, so hiding the label needs it too. */
+    /* stylelint-disable-next-line declaration-no-important */
     display: none !important;
 }
