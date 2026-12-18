@@ -15,9 +15,10 @@
     along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_shopping_cart/address
+    @template local_multistepform/multistepform
 
-    This template will render the address selection/input form during checkout
+    This template renders the multi-step form: the step indicator, the form of the current step
+    and the navigation buttons, or the review page before the final submit.
 
     Classes required for JS:
     * none
@@ -26,7 +27,10 @@
     * All data attributes are required
 
     Context variables required for this template:
-    * userid the logged in user id
+    * uniqueid, recordid, step, totalsteps identify the form and the current step
+    * formclass the form class of the current step, with escaped backslashes for JS
+    * formhtml the rendered form of the current step
+    * confirmation true to show the review page instead of a step
 
     Example context (json):
     {
@@ -35,7 +39,7 @@
         "totalsteps": 3,
         "formhtml": "<div>Form HTML goes here</div>",
         "confirmation": false,
-        "formclass": "local_multistepform\\form\\step1",
+        "formclass": "local_multistepform\\\\form\\\\step1",
         "formdata": {
             "key1": "value1",
             "key2": "value2"
